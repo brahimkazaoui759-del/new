@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neuron Animation - Fixed</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #060713;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="neuronCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('neuronCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// Génère un chemin sinueux (l'arbre de la cellule)
+function createWanderingPath(startX, startY, angle, length, segments, jitter) {
+    let points = [{ x: startX, y: startY }];
+    let currentX = startX;
+    let currentY = startY;
+    let currentAngle = angle;
+    let segmentLength = length / segments;
+
+    for (let i = 0; i < segments; i++) {
+        currentAngle += (Math.random() - 0.5) * jitter;
+        currentX += Math.cos(currentAngle) * segmentLength;
+        currentY += Math.sin(currentAngle) * segmentLength;
+        points.push({ x: currentX, y: currentY });
+    }
+    return points;
+}
+
+// Récupère la position exacte de la lumière selon sa progression (0 à 1)
+function getPointAtProgress(path, progress) {
+    if (progress <= 0) return path[0];
+    if (progress >= 1) return path[path.length - 1];
+    
+    const totalSegments = path.length - 1;
+    const exactIndex = progress * totalSegments;
+    const index = Math.floor(exactIndex);
+    const fraction = exactIndex - index;
+    
+    const p1 = path[index];
+    const p2 = path[index + 1];
+    
+    return {
+        x: p1.x + (p2.x - p1.x) * fraction,
+        y: p1.y + (p2.y - p1.y) * fraction
+    };
+}
+
+const branches = [];
+const numBranches = 30; // Nombre de filaments électriques
+
+function initNetwork() {
+    branches.length = 0;
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    
+    for (let i = 0; i < numBranches; i++) {
+        const baseAngle = (i / numBranches) * Math.PI * 2;
+        const length = Math.min(canvas.width, canvas.height) * 0.4 + Math.random() * 100;
+        const path = createWanderingPath(centerX, centerY, baseAngle, length, 25, 0.5);
+        
+        branches.push({
+            path: path,
+            pulseProgress: Math.random(),
+            pulseSpeed: 0.002 + Math.random() * 0.003
+        });
+    }
+}
+initNetwork();
+window.addEventListener('resize', initNetwork);
+
+function animate() {
+    // Fond bleu foncé avec effet de traînée lumineuse (trail effect)
+    ctx.fillStyle = 'rgba(6, 7, 19, 0.2)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Dessiner les branches des neurones
+    branches.forEach(branch => {
+        ctx.beginPath();
+        ctx.moveTo(branch.path[0].x, branch.path[0].y); // Corrigé ici
+        
+        for (let i = 1; i < branch.path.length; i++) {
+            ctx.lineTo(branch.path[i].x, branch.path[i].y);
+        }
+        
+        ctx.strokeStyle = 'rgba(70, 90, 120, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    });
+
+    // 2. Dessiner les impulsions électriques lumineuses (Orange)
+    branches.forEach(branch => {
+        branch.pulseProgress += branch.pulseSpeed;
+        if (branch.pulseProgress > 1) {
+            branch.pulseProgress = 0;
+        }
+
+        const pos = getPointAtProgress(branch.path, branch.pulseProgress);
+
+        // Halo lumineux externe
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 140, 0, 0.3)';
+        ctx.fill();
+
+        // Noyau blanc brillant
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+    });
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Carousel with Neuron Background</title>
+    <style>
+        /* 1. Reset and Layout Styles */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #060713;
+            overflow: hidden;
+            font-family: sans-serif;
+        }
+
+        /* The canvas sits strictly behind the content */
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Container for the 3D Scene */
+        .scene {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 400px;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            z-index: 2; /* Sits on top of the canvas */
+            
+            /* Custom 3D CSS from your screenshot */
+            perspective: 35em;
+            mask: linear-gradient(90deg, #0000, red 20% 80%, #0000);
+            -webkit-mask: linear-gradient(90deg, #0000, red 20% 80%, #0000);
+        }
+
+        /* The Rotator wrapper holding all cards */
+        .carousel-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr;
+            transform-style: preserve-3d;
+            animation: rotateCarousel 20s infinite linear;
+        }
+
+        /* Individual Card styling from your screenshot */
+        .card {
+            --w: 12.5em; /* Width of the card */
+            --n: 6;      /* Total number of cards */
+            --ba: calc(1turn / var(--n)); /* Base angle for distribution */
+            
+            grid-area: 1/1;
+            width: var(--w);
+            aspect-ratio: 7/10;
+            object-fit: cover;
+            border-radius: 1.5em;
+            backface-visibility: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.1);
+            
+            /* Mathematical positioning formula from your screenshot */
+            transform: 
+                rotateY(calc(var(--i) * var(--ba))) 
+                translateZ(calc(-1 * (0.5 * var(--w) + 0.5em) / tan(0.5 * var(--ba))));
+        }
+
+        /* Animation to rotate the whole carousel around Y axis */
+        @keyframes rotateCarousel {
+            from { transform: rotateY(0deg); }
+            to { transform: rotateY(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Canvas for Neuron Animation -->
+    <canvas id="neuronCanvas"></canvas>
+
+    <!-- Foreground 3D Image Carousel Scene -->
+    <div class="scene">
+        <div class="carousel-container">
+            <!-- We define --i as the index of each card (from 0 to 5) -->
+            <img src="1.png" alt="Image 1" class="card" style="--i: 0;">
+            <img src="2.png" alt="Image 2" class="card" style="--i: 1;">
+            <img src="3.png" alt="Image 3" class="card" style="--i: 2;">
+        </div>
+    </div>
+
+<script>
+// --- NEURON CANVAS ANIMATION CODE ---
+const canvas = document.getElementById('neuronCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function createWanderingPath(startX, startY, angle, length, segments, jitter) {
+    let points = [{ x: startX, y: startY }];
+    let currentX = startX;
+    let currentY = startY;
+    let currentAngle = angle;
+    let segmentLength = length / segments;
+
+    for (let i = 0; i < segments; i++) {
+        currentAngle += (Math.random() - 0.5) * jitter;
+        currentX += Math.cos(currentAngle) * segmentLength;
+        currentY += Math.sin(currentAngle) * segmentLength;
+        points.push({ x: currentX, y: currentY });
+    }
+    return points;
+}
+
+function getPointAtProgress(path, progress) {
+    if (progress <= 0) return path[0];
+    if (progress >= 1) return path[path.length - 1];
+    
+    const totalSegments = path.length - 1;
+    const exactIndex = progress * totalSegments;
+    const index = Math.floor(exactIndex);
+    const fraction = exactIndex - index;
+    
+    const p1 = path[index];
+    const p2 = path[index + 1];
+    
+    return {
+        x: p1.x + (p2.x - p1.x) * fraction,
+        y: p1.y + (p2.y - p1.y) * fraction
+    };
+}
+
+const branches = [];
+const numBranches = 30;
+
+function initNetwork() {
+    branches.length = 0;
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    
+    for (let i = 0; i < numBranches; i++) {
+        const baseAngle = (i / numBranches) * Math.PI * 2;
+        const length = Math.min(canvas.width, canvas.height) * 0.45 + Math.random() * 100;
+        const path = createWanderingPath(centerX, centerY, baseAngle, length, 25, 0.5);
+        
+        branches.push({
+            path: path,
+            pulseProgress: Math.random(),
+            pulseSpeed: 0.002 + Math.random() * 0.003
+        });
+    }
+}
+initNetwork();
+window.addEventListener('resize', initNetwork);
+
+function animate() {
+    ctx.fillStyle = 'rgba(6, 7, 19, 0.2)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Render Neuron Branches
+    branches.forEach(branch => {
+        ctx.beginPath();
+        ctx.moveTo(branch.path[0].x, branch.path[0].y);
+        
+        for (let i = 1; i < branch.path.length; i++) {
+            ctx.lineTo(branch.path[i].x, branch.path[i].y);
+        }
+        
+        ctx.strokeStyle = 'rgba(70, 90, 120, 0.2)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    });
+
+    // Render Moving Electric Pulses
+    branches.forEach(branch => {
+        branch.pulseProgress += branch.pulseSpeed;
+        if (branch.pulseProgress > 1) {
+            branch.pulseProgress = 0;
+        }
+
+        const pos = getPointAtProgress(branch.path, branch.pulseProgress);
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 140, 0, 0.25)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+    });
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURA - Premium Future Wear</title>
+    <style>
+        /* 1. Reset and Core Layout */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #060713;
+            font-family: 'Inter', -apple-system, sans-serif;
+            color: #ffffff;
+            /* Allow vertical scrolling while hiding horizontal scrollbar */
+            overflow-x: hidden;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        /* Ambient Animated Background Background stays fixed while you scroll */
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* 2. Fixed Header Styling */
+        .brand-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px 40px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(6, 7, 19, 0.95), rgba(6, 7, 19, 0));
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .brand-logo {
+            font-size: 1.6rem;
+            font-weight: 900;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .nav-links a {
+            color: rgba(255, 255, 255, 0.6);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: #ffffff;
+        }
+
+        .cart-icon {
+            position: relative;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .cart-count {
+            position: absolute;
+            top: -6px;
+            right: -8px;
+            background-color: #00b4d8;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 10px;
+        }
+
+        /* 3. Main Scrollable Container */
+        .main-container {
+            position: relative;
+            z-index: 2;
+            max-width: 1100px;
+            margin: 0 auto;
+            /* Huge top margin pushes products to the bottom on initial load */
+            margin-top: 75vh; 
+            padding: 0 20px 80px 20px;
+            box-sizing: border-box;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 40px;
+            width: 100%;
+        }
+
+        /* 4. Product Card Design */
+        .product-card {
+            background: rgba(21, 26, 48, 0.35);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 20px;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+            transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .product-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Scaled Image Display */
+        .product-card img {
+            width: 80%;
+            height: 180px;
+            object-fit: contain;
+            margin-bottom: 20px;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+        }
+
+        /* Typography & Details Layout Fix */
+        .product-meta {
+            width: 100%;
+            text-align: left;
+            margin-bottom: 20px;
+        }
+
+        .product-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin: 0 0 5px 0;
+        }
+
+        .product-price {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.5);
+            margin: 0;
+        }
+
+        /* Compact Action Button */
+        .add-btn {
+            width: 100%;
+            padding: 12px 0;
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            border-radius: 25px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+
+        .product-card:hover .add-btn {
+            background-color: #ffffff;
+            color: #060713;
+            border-color: #ffffff;
+        }
+        
+        /* Premium Brand Footer */
+        .brand-footer {
+            text-align: center;
+            padding: 40px 0;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.15);
+            letter-spacing: 2px;
+            position: relative;
+            z-index: 2;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <header class="brand-header">
+        <div class="brand-logo">BKzo</div>
+        <ul class="nav-links">
+            <li><a href="#">Men</a></li>
+            <li><a href="#">Women</a></li>
+            <li><a href="#">Collections</a></li>
+            <li><a href="#">Future Lab</a></li>
+        </ul>
+        <div class="header-actions">
+            <button class="cart-icon" id="cartBtn">
+                &#128092;
+                <span class="cart-count" id="cartCount">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Neural Network Background Canvas -->
+    <canvas id="neuronCanvas"></canvas>
+
+    <!-- Scrollable Products Section -->
+    <main class="main-container">
+        <div class="products-grid">
+            
+            <!-- Card 1 -->
+            <div class="product-card">
+                <img src="10.png" alt="Stealth Black">
+                <div class="product-meta">
+                    <h2 class="product-title">Stealth Black</h2>
+                    <p class="product-price">$75.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="product-card">
+                <img src="11.png" alt="Electric Blue">
+                <div class="product-meta">
+                    <h2 class="product-title">Electric Blue</h2>
+                    <p class="product-price">$80.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="product-card">
+                <img src="12.png" alt="Neon Orange">
+                <div class="product-meta">
+                    <h2 class="product-title">Neon Orange</h2>
+                    <p class="product-price">$85.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+
+             <!-- Card 4 -->
+            <div class="product-card">
+                <img src="12.png" alt="Neon Orange">
+                <div class="product-meta">
+                    <h2 class="product-title">Neon Orange</h2>
+                    <p class="product-price">$85.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+
+             <!-- Card 5 -->
+            <div class="product-card">
+                <img src="12.png" alt="Neon Orange">
+                <div class="product-meta">
+                    <h2 class="product-title">Neon Orange</h2>
+                    <p class="product-price">$85.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+ <!-- Card 6 -->
+            <div class="product-card">
+                <img src="12.png" alt="Neon Orange">
+                <div class="product-meta">
+                    <h2 class="product-title">Neon Orange</h2>
+                    <p class="product-price">$85.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+ <!-- Card 7 -->
+            <div class="product-card">
+                <img src="12.png" alt="Neon Orange">
+                <div class="product-meta">
+                    <h2 class="product-title">Neon Orange</h2>
+                    <p class="product-price">$85.00</p>
+                </div>
+                <button class="add-btn" onclick="addToCart()">Add to Cart</button>
+            </div>
+
+
+        </div>
+    </main>
+
+    <!-- Footer Signature -->
+    <footer class="brand-footer">&copy; 2026 NEURA LAB INC. ALL RIGHTS RESERVED.</footer>
+
+<script>
+// --- SIMPLE CART LOGIC ---
+let cartCount = 0;
+function addToCart() {
+    cartCount++;
+    document.getElementById('cartCount').innerText = cartCount;
+}
+
+// --- BACKGROUND NEURON CANVAS ANIMATION ---
+const canvas = document.getElementById('neuronCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function createWanderingPath(startX, startY, angle, length, segments, jitter) {
+    let points = [{ x: startX, y: startY }];
+    let currentX = startX;
+    let currentY = startY;
+    let currentAngle = angle;
+    let segmentLength = length / segments;
+
+    for (let i = 0; i < segments; i++) {
+        currentAngle += (Math.random() - 0.5) * jitter;
+        currentX += Math.cos(currentAngle) * segmentLength;
+        currentY += Math.sin(currentAngle) * segmentLength;
+        points.push({ x: currentX, y: currentY });
+    }
+    return points;
+}
+
+function getPointAtProgress(path, progress) {
+    if (progress <= 0) return path;
+    if (progress >= 1) return path[path.length - 1];
+    const totalSegments = path.length - 1;
+    const exactIndex = progress * totalSegments;
+    const index = Math.floor(exactIndex);
+    const fraction = exactIndex - index;
+    const p1 = path[index];
+    const p2 = path[index + 1];
+    return { x: p1.x + (p2.x - p1.x) * fraction, y: p1.y + (p2.y - p1.y) * fraction };
+}
+
+const branches = [];
+const numBranches = 40;
+
+function initNetwork() {
+    branches.length = 0;
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    for (let i = 0; i < numBranches; i++) {
+        const baseAngle = (i / numBranches) * Math.PI * 2;
+        const length = Math.min(canvas.width, canvas.height) * 0.52 + Math.random() * 100;
+        const path = createWanderingPath(centerX, centerY, baseAngle, length, 25, 0.45);
+        branches.push({ path: path, pulseProgress: Math.random(), pulseSpeed: 0.001 + Math.random() * 0.0015 });
+    }
+}
+initNetwork();
+window.addEventListener('resize', initNetwork);
+
+function animate() {
+    ctx.fillStyle = 'rgba(6, 7, 19, 0.3)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    branches.forEach(branch => {
+        ctx.beginPath();
+        ctx.moveTo(branch.path.x, branch.path.y);
+        for (let i = 1; i < branch.path.length; i++) { ctx.lineTo(branch.path[i].x, branch.path[i].y); }
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)'; 
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    });
+
+    branches.forEach(branch => {
+        branch.pulseProgress += branch.pulseSpeed;
+        if (branch.pulseProgress > 1) branch.pulseProgress = 0;
+        const pos = getPointAtProgress(branch.path, branch.pulseProgress);
+        
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.fill();
+    });
+
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKZO - Premium Brand</title>
+    <style>
+        /* 1. Reset and Layout Essentials */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #060713;
+            font-family: 'Inter', -apple-system, sans-serif;
+            color: #ffffff;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        /* Fixed Background Canvas */
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* 2. Brand Video Container (Targeted Area Fix) */
+        .video-background-zone {
+            position: fixed;
+            top: 50%;
+            right: 10%; /* Positions it exactly inside your red marked zone */
+            transform: translateY(-50%);
+            width: 450px; /* Perfectly sized for the right side of the screen */
+            height: 300px;
+            z-index: 2;
+            overflow: hidden;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            pointer-events: none; /* Ensures scroll and clicks still work smoothly */
+        }
+
+        .video-background-zone video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.75; /* Blends nicely with the dark neon theme */
+        }
+
+        /* 3. Premium Navbar Header */
+        .brand-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 25px 50px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(6, 7, 19, 0.95), rgba(6, 7, 19, 0));
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .brand-logo {
+            font-size: 1.8rem;
+            font-weight: 900;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 35px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .nav-links a {
+            color: rgba(255, 255, 255, 0.6);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: #ffffff;
+        }
+
+        .cart-icon {
+            position: relative;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .cart-count {
+            position: absolute;
+            top: -6px;
+            right: -8px;
+            background-color: #00b4d8;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 10px;
+        }
+
+        /* 4. Main Scrollable Container */
+        .main-container {
+            position: relative;
+            z-index: 3; /* Placed above the fixed video and canvas */
+            max-width: 1200px;
+            margin: 0 auto;
+            margin-top: 85vh; /* Pushes content down so the top layout stays completely clean */
+            padding: 0 20px 100px 20px;
+            box-sizing: border-box;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 40px;
+            width: 100%;
+        }
+
+        /* 5. Unified Product Card Layout */
+        .product-card {
+            background: rgba(21, 26, 48, 0.5);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 30px 25px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .product-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        .product-img-box {
+            width: 100%;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+
+        .product-card img {
+            max-width: 85%;
+            max-height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 15px 20px rgba(0,0,0,0.6));
+            transition: transform 0.3s ease;
+        }
+
+        .product-card:hover img {
+            transform: scale(1.06);
+        }
+
+        .product-meta {
+            width: 100%;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .product-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin: 0 0 8px 0;
+        }
+
+        .product-price {
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.5);
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .add-btn {
+            width: 100%;
+            padding: 14px 0;
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+            margin-top: auto;
+        }
+
+        .product-card:hover .add-btn {
+            background-color: #ffffff;
+            color: #060713;
+            border-color: #ffffff;
+        }
+
+        .brand-footer {
+            text-align: center;
+            padding: 40px 0;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.15);
+            letter-spacing: 2px;
+            position: relative;
+            z-index: 3;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <header class="brand-header">
+        <div class="brand-logo">BKZO</div>
+        <ul class="nav-links">
+            <li><a href="#">Men</a></li>
+            <li><a href="#">Women</a></li>
+            <li><a href="#">Collections</a></li>
+            <li><a href="#">Future Lab</a></li>
+        </ul>
+        <div class="header-actions">
+            <button class="cart-icon">
+                &#128092;
+                <span class="cart-count" id="cartCount">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Neural Network Background Canvas -->
+    <canvas id="neuronCanvas"></canvas>
+
+    <!-- 💡 The Video Box exactly where you drew the red square -->
+    <div class="video-background-zone">
+        <!-- Replace 'your-video-file.mp4' with your actual local video path or an online link -->
+        <video autoplay loop muted playsinline>
+            <source src=".mp4" type="video/mp4">
+            Your browser does not support the video tag.
+        </video>
+    </div>
+
+   
+    
